@@ -172,6 +172,7 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
         <div class="dk">
           <span class="dk-l">选中</span>
           <span class="dk-v mono" id="selnum">0</span>
+          <span class="ord" id="btnDisband" style="display:none;padding:3px 7px;font-size:9px;letter-spacing:.08em">解散 X</span>
         </div>
         <div class="sep"></div>
         <div class="dk">
@@ -238,7 +239,7 @@ const FOE={
 
 const ECON={base:.9,perPoint:1.2,start:60,popBase:4,popPerPoint:2,prodTime:5,popCap:8};
 const HEAL={amount:7,range:64,rest:3};
-const BOUND={x1:16,y1:54,x2:944,y2:442};
+const BOUND_BASE={x1:16,y1:54,x2:944,y2:442};
 
 const POINTS=[
   {x:246,y:334,r:42,owner:null,prog:0,id:0,warnAt:0},
@@ -259,7 +260,7 @@ const CRATES=[{x:352,y:444,s:6},{x:612,y:444,s:5},{x:716,y:340,s:5},{x:258,y:186
 
 const MEMS={
   schedule:{k:'敌军的时刻表',v:'第一波 05:08，两个方向。\n第二波 05:44，三面。\n第三波 06:28，四面齐来。\n\n他们从不会早到，也从不会晚到。\n\n这不是打仗。\n这是按表执行。',tag:'战术情报'},
-  supply:{k:'两个补给站',v:'隘口两侧各有一个。\n舱里还有存货，够你多带两个人。\n\n站上去，它们就是你的。\n\n只是你一直以为补给早就断了。\n可补给车旁还停着一辆，货没卸。',tag:'后勤情报'},
+  supply:{k:'两个补给站',v:'隘口两侧各有一个。\n舱里还有存货，够你多带两个人。\n\n站上去，它们就是你的。\n\n最里面那格架子上还压着两具火箭筒。\n没人动过。\n\n只是你一直以为补给早就断了。',tag:'后勤情报'},
   tag:{k:'一枚名牌',v:'边缘烧黑了一半。\n剩下的一半还能读出两个字。\n\n林岸。十九岁。\n\n你记得他没写完的那封信。\n信上说：等打完这仗，就回家。\n\n带着这个名字回去，\n你会知道该守什么。',tag:'私人'}
 };
 
@@ -319,6 +320,7 @@ const G={
   spawnQ:[], said:{}, shake:0, fadeIn:0, flash:0,
   intel:{schedule:false,supply:false,tag:false},
   carried:[], scars:[], boomArmed:true, soundOn:true,
+  mapR:1, zoom:1, zoomT:1, expanded:false, bound:{...BOUND_BASE},
   pendingEnd:null, lastWarn:-9, edges:[]
 };
 
@@ -422,7 +424,10 @@ function hexPath(x,y,r){
 }
 function mousePos(ev){
   const r=cv.getBoundingClientRect();
-  return {x:(ev.clientX-r.left)/r.width*W, y:(ev.clientY-r.top)/r.height*H};
+  const sx=(ev.clientX-r.left)/r.width*W;
+  const sy=(ev.clientY-r.top)/r.height*H;
+  const z=G.zoom||1;
+  return {x:(sx-W/2)/z+W/2, y:(sy-H/2)/z+H/2};
 }
 function clockStr(sec){
   const total=5*60+Math.floor(sec);
@@ -443,7 +448,15 @@ function render(ms){
     ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
     G.shake*=.9; if(G.shake<.25) G.shake=0;
   }
-  ctx.drawImage(bgCv,0,0,W,H);
+  ctx.save();
+  const z=G.zoom;
+  ctx.translate(W/2,H/2);
+  ctx.scale(z,z);
+  ctx.translate(-W/2,-H/2);
+  ctx.fillStyle='#0A0E0B';
+  ctx.fillRect(-600,-500,W+1200,H+1000);
+  const mm=G.mapR||1;
+  ctx.drawImage(bgCv,W/2-W/2*mm,H/2-H/2*mm,W*mm,H*mm);
   drawRoads();
   drawPoints(t);
   drawArsenal(t);
@@ -466,6 +479,7 @@ function render(ms){
   }
 
   if(G.box) drawBox();
+  ctx.restore();
   ctx.fillStyle=vgGrad; ctx.fillRect(0,0,W,H);
   if(G.fadeIn>0){ ctx.fillStyle='rgba(5,6,5,'+G.fadeIn+')'; ctx.fillRect(0,0,W,H); }
   if(G.flash>0){ ctx.fillStyle='rgba(255,244,214,'+(G.flash*.55)+')'; ctx.fillRect(0,0,W,H); }
@@ -703,6 +717,11 @@ function drawEnemies(t){
 
     shapePath(T.shape,x,y,T.r,e.ang);
     ctx.fillStyle=T.col; ctx.fill();
+    if(e.type==='armor'){
+      ctx.fillStyle='rgba(18,18,16,.55)';
+      ctx.fillRect(x-T.r*.9,y-T.r*.62,T.r*1.8,T.r*.30);
+      ctx.fillRect(x-T.r*.9,y+T.r*.32,T.r*1.8,T.r*.30);
+    }
     ctx.strokeStyle='rgba(255,255,255,.12)'; ctx.lineWidth=1; ctx.stroke();
 
     if(e.hp<e.maxHp){
@@ -786,7 +805,11 @@ function drawScars(t){
 
 function damage(tgt,amt,pierce){
   if(tgt.dead) return;
-  if(tgt.armor&&!pierce) amt*=(1-tgt.armor);
+  if(tgt.armor&&!pierce){
+    amt*=(1-tgt.armor);
+    if(!tgt._tip){ tgt._tip=true; showSub('打不穿。铁皮太厚。'); tone(1400,.05,'square',.02); }
+    G.fx.push({type:'spark',x:tgt.x+(Math.random()-.5)*14,y:tgt.y+(Math.random()-.5)*14,t:0,life:.28});
+  }
   tgt.hp-=amt;
   if(tgt.hp<=0){
     tgt.hp=0; tgt.dead=true;
@@ -835,8 +858,9 @@ function enemySep(e,dt){
   for(const o of G.enemies){
     if(o===e||o.dead) continue;
     const d=dist(e,o);
-    if(d<19&&d>.01){
-      const push=(19-d)/19*44*dt;
+    const sd=Math.max(19,(e.r+o.r)*.82);
+    if(d<sd&&d>.01){
+      const push=(sd-d)/sd*44*dt;
       e.x+=(e.x-o.x)/d*push;
       e.y+=(e.y-o.y)/d*push;
     }
@@ -845,9 +869,10 @@ function enemySep(e,dt){
     if(tw.dead) continue;
     const d=dist(e,tw);
     if(d<TOWER_DEF.r+8){
+      const dd=Math.max(d,.01);
       const push=(TOWER_DEF.r+8-d)/8*60*dt;
-      e.x+=(e.x-tw.x)/d*push;
-      e.y+=(e.y-tw.y)/d*push;
+      e.x+=(e.x-tw.x)/dd*push;
+      e.y+=(e.y-tw.y)/dd*push;
     }
   }
   const db=dist(e,BASE);
@@ -877,8 +902,8 @@ function unitSep(u,dt){
       u.y+=(u.y-o.y)/d*push;
     }
   }
-  u.x=Math.max(BOUND.x1,Math.min(BOUND.x2,u.x));
-  u.y=Math.max(BOUND.y1,Math.min(BOUND.y2,u.y));
+  u.x=Math.max(G.bound.x1,Math.min(G.bound.x2,u.x));
+  u.y=Math.max(G.bound.y1,Math.min(G.bound.y2,u.y));
 }
 
 function beamFx(a,b,color,w){
@@ -889,6 +914,15 @@ function update(dt){
   if(!G.running) return;
   G.bt+=dt;
 
+  if(G.bt>=44&&!G.expanded){
+    G.expanded=true;
+    G.mapR=1.62;
+    G.zoomT=.68;
+    G.bound={x1:-240,y1:-90,x2:1200,y2:620};
+    showSub('战线扩大了。');
+  }
+  G.zoom+=(G.zoomT-G.zoom)*Math.min(1,dt*2.4);
+
   let rate=ECON.base;
   for(const p of POINTS){
     const unlocked=G.intel.supply;
@@ -896,6 +930,7 @@ function update(dt){
     for(const u of G.units) if(!u.dead&&dist(u,p)<p.r) allied++;
     for(const e of G.enemies) if(!e.dead&&dist(e,p)<p.r) hostile++;
 
+    if(!unlocked&&allied>0&&!p.noticed){ p.noticed=true; showSub('这里有个补给站。但你不知道怎么用。'); }
     if(unlocked){
       if(allied>0&&hostile===0){
         p.prog=Math.min(100,p.prog+dt*18);
@@ -951,7 +986,8 @@ function update(dt){
       u.cd=u.rate;
       u.aim=Math.atan2(tgt.y-u.y,tgt.x-u.x);
       damage(tgt,u.dmg,u.pierce);
-      beamFx(u,tgt,'rgba(95,211,168,.9)');
+      if(u.type==='rocket') beamFx(u,tgt,'rgba(255,170,80,.95)',2.4);
+      else beamFx(u,tgt,'rgba(95,211,168,.9)');
       tone(520+Math.random()*90,.03,'square',.007);
     }
   }
@@ -1095,8 +1131,8 @@ function spawnEnemy(type,pathSide,deg){
     mode='path';
   }else{
     const a=(deg||0)*Math.PI/180;
-    x=SPAWN.cx+Math.cos(a)*SPAWN.rx;
-    y=SPAWN.cy+Math.sin(a)*SPAWN.ry;
+    x=SPAWN.cx+Math.cos(a)*SPAWN.rx*G.mapR;
+    y=SPAWN.cy+Math.sin(a)*SPAWN.ry*G.mapR;
     mode='free';
   }
 
@@ -1113,7 +1149,7 @@ function spawnEnemy(type,pathSide,deg){
 function spawnUnit(type,x,y){
   if(G.units.length>=G.popCap) return;
   const T=ALLY[type]||ALLY.inf;
-  const B=BOUND;
+  const B=G.bound;
   const u={
     type, x:Math.max(B.x1,Math.min(B.x2,x)), y:Math.max(B.y1,Math.min(B.y2,y)),
     tx:x,ty:y, hp:T.hp,maxHp:T.hp,
@@ -1147,7 +1183,7 @@ function showSub(text){
 // ---------------- hud ----------------
 const EL={};
 function cacheEls(){
-  const ids=['clock','hpbar','hpnum','hpWrap','resnum','resrate','popnum','popcap','selnum','qtext','btnInf','btnHeavy','btnSniper','btnRocket','btnBoom','waveWrap','wavet','sndBtn'];
+  const ids=['clock','hpbar','hpnum','hpWrap','resnum','resrate','popnum','popcap','selnum','qtext','btnInf','btnHeavy','btnSniper','btnRocket','btnBoom','btnDisband','waveWrap','wavet','sndBtn'];
   for(const id of ids) EL[id]=document.getElementById(id);
 }
 const _v={};
@@ -1168,13 +1204,16 @@ function updateHUD(){
   setText('popnum',EL.popnum,String(G.units.length));
   setText('popcap',EL.popcap,'/ '+G.popCap);
   setText('selnum',EL.selnum,String(G.sel.size));
+  const dbShow=G.sel.size?'':'none';
+  if(EL.disbandShown!==dbShow){ EL.btnDisband.style.display=dbShow; EL.disbandShown=dbShow; }
 
   if(G.prod.length) setText('qtext',EL.qtext,'生产中 '+G.prod[0].t.toFixed(1)+'s');
-  else if(G.units.length>=G.popCap) setText('qtext',EL.qtext,(G.intel.supply&&G.popCap<ECON.popCap)?'占补给站 · 提高上限':'已达上限');
+  else if(G.units.length+G.prod.length>=G.popCap) setText('qtext',EL.qtext,(G.intel.supply&&G.popCap<ECON.popCap)?'占补给站 · 提高上限':'已达上限');
   else setText('qtext',EL.qtext,'待命');
 
   const btns={inf:EL.btnInf,heavy:EL.btnHeavy,sniper:EL.btnSniper,rocket:EL.btnRocket};
-  EL.btnRocket.style.display=(G.round===2)?'':'none';
+  const rd=(G.round===2)?'':'none';
+  if(EL.rocketShown!==rd){ EL.btnRocket.style.display=rd; EL.rocketShown=rd; }
   for(const k in btns){
     if(!btns[k]) continue;
     if(k==='rocket'&&G.round!==2) continue;
@@ -1212,7 +1251,9 @@ function tryProduce(type){
   const T=ALLY[type]||ALLY.inf;
   if(G.res<T.cost) return;
   if(G.units.length+G.prod.length>=G.popCap){
-    showSub(G.intel.supply?'人口已满。去占补给站。':'没有补给站，只能带四个人。');
+    if(!G.intel.supply) showSub('没有补给站，只能带四个人。');
+    else if(G.popCap<ECON.popCap) showSub('人口已满。去占补给站。');
+    else showSub('人口已满。按 X 解散一个。');
     return;
   }
   G.res-=T.cost;
@@ -1251,6 +1292,14 @@ function tryBoom(){
   updateHUD();
 }
 
+function disbandSel(){
+  if(G.scene!=='battle') return;
+  let n=0;
+  for(const u of G.sel){ if(u.dead) continue; u.dead=true; G.res+=ALLY[u.type].cost*.4; n++; }
+  if(n) showSub('解散 '+n+' 个。');
+  G.sel.clear(); updateHUD();
+}
+
 function orderStop(){
   if(G.scene!=='battle') return;
   for(const u of G.sel){ u.target=null; u.tx=u.x; u.ty=u.y; }
@@ -1279,7 +1328,7 @@ function enemyAt(p){
   return best;
 }
 
-function handleTap(p){
+function handleTap(p,fromTouch){
   if(G.scene==='aftermath'){
     for(const s of G.scars) if(!s.read&&Math.hypot(p.x-s.x,p.y-s.y)<28){ openScar(s); return; }
     return;
@@ -1289,6 +1338,7 @@ function handleTap(p){
   if(G.sel.size>0){
     const sel=[...G.sel].filter(u=>!u.dead);
     if(!sel.length){ G.sel.clear(); return; }
+    if(fromTouch){ let on=false; for(const u of sel) if(dist(p,u)<24) on=true; if(on){ G.sel.clear(); updateHUD(); return; } }
     const tgtEnemy=enemyAt(p);
     if(tgtEnemy){
       for(const u of sel) u.target=tgtEnemy;
@@ -1301,8 +1351,8 @@ function handleTap(p){
       u.target=null;
       const a=(i/n)*Math.PI*2;
       const spread=n>1?30:0;
-      u.tx=Math.max(BOUND.x1,Math.min(BOUND.x2,p.x+Math.cos(a)*spread));
-      u.ty=Math.max(BOUND.y1,Math.min(BOUND.y2,p.y+Math.sin(a)*spread));
+      u.tx=Math.max(G.bound.x1,Math.min(G.bound.x2,p.x+Math.cos(a)*spread));
+      u.ty=Math.max(G.bound.y1,Math.min(G.bound.y2,p.y+Math.sin(a)*spread));
     });
     G.fx.push({type:'mark',x:p.x,y:p.y,t:0,life:.45});
     tone(340,.06,'sine',.03);
@@ -1370,7 +1420,7 @@ cv.addEventListener('touchend',e=>{
   if(!touchStart) return;
   const t=e.changedTouches[0];
   const moved=Math.hypot(t.clientX-touchStart.cx,t.clientY-touchStart.cy);
-  if(moved<14) handleTap(touchStart.p);
+  if(moved<14) handleTap(touchStart.p,true);
   touchStart=null;
 },{passive:false});
 
@@ -1393,12 +1443,7 @@ addEventListener('keydown',e=>{
     updateHUD(); tone(700,.06,'sine',.03);
     return;
   }
-  if(e.code==='KeyX'){
-    let n=0;
-    for(const u of G.sel){ if(u.dead) continue; u.dead=true; G.res+=ALLY[u.type].cost*.4; n++; }
-    if(n) showSub('解散 '+n+' 个。');
-    G.sel.clear(); updateHUD(); return;
-  }
+  if(e.code==='KeyX'){ disbandSel(); return; }
   if(e.code==='Escape'){ G.sel.clear(); updateHUD(); }
 });
 
@@ -1407,6 +1452,7 @@ document.getElementById('btnHeavy').onclick=()=>tryProduce('heavy');
 document.getElementById('btnSniper').onclick=()=>tryProduce('sniper');
 document.getElementById('btnRocket').onclick=()=>{ if(G.round===2) tryProduce('rocket'); };
 document.getElementById('btnBoom').onclick=()=>tryBoom();
+document.getElementById('btnDisband').onclick=()=>disbandSel();
 document.getElementById('dock').addEventListener('contextmenu',e=>e.preventDefault());
 
 const sndBtn=document.getElementById('sndBtn');
@@ -1485,6 +1531,7 @@ function startBattle(round){
   G.units=[]; G.enemies=[]; G.fx=[]; G.sel.clear(); G.box=null;
   G.prod=[]; G.said={}; G.shake=0; G.flash=0; G.fadeIn=1;
   G.boomArmed=true; G.pendingEnd=null; G.edges=[];
+  G.mapR=1; G.zoom=1; G.zoomT=1; G.expanded=false; G.bound={...BOUND_BASE};
   POINTS.forEach(p=>{p.owner=null;p.prog=0;p.warnAt=0;});
   G.towers=TOWERS.map(t=>({...t,hp:TOWER_DEF.hp,maxHp:TOWER_DEF.hp,dead:false,cd:0,kind:'tower'}));
   G.popCap=popCapNow();
