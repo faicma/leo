@@ -130,6 +130,15 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
 .card-t{font-size:13px;line-height:1.9;white-space:pre-line}
 .card-x{position:absolute;top:10px;right:13px;font-size:16px;color:var(--dim);cursor:pointer;line-height:1;padding:4px}
 .card-x:hover{color:var(--gold)}
+.help{position:absolute;top:50px;left:16px;width:178px;padding:8px 11px;background:rgba(6,9,7,.62);border:1px solid rgba(221,229,222,.08);font-size:10px;line-height:1.8;color:rgba(221,229,222,.52);pointer-events:auto;transition:opacity .35s;backdrop-filter:blur(2px)}
+.help-h{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.2em;color:rgba(232,196,104,.72);cursor:pointer;margin-bottom:3px}
+.help-b.off{display:none}
+.help-b div{display:flex;gap:8px}
+.help-b b{flex:none;width:52px;color:rgba(221,229,222,.7);font-weight:400;font-family:"SF Mono",Menlo,monospace;font-size:9.5px}
+.help-tip{margin-top:4px;padding-top:4px;border-top:1px solid rgba(221,229,222,.08);color:rgba(221,229,222,.36);font-size:9.5px}
+.help.dim{opacity:.35}
+.help:hover{opacity:1}
+
 </style>
 </head>
 <body>
@@ -153,6 +162,22 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
             <span class="h-num mono" id="wavet" style="color:#E8C468">--</span>
           </div>
           <div class="snd" id="sndBtn">音</div>
+        </div>
+      </div>
+
+      <div class="help" id="help">
+        <div class="help-h" id="helpH"><span>操作</span><span id="helpArrow">−</span></div>
+        <div class="help-b" id="helpB">
+          <div><b>左键</b><span>框选 / 点选</span></div>
+          <div><b>右键</b><span>移动 / 集火</span></div>
+          <div><b>S</b><span>停止</span></div>
+          <div><b>A</b><span>全选</span></div>
+          <div><b>X</b><span>解散（退 40%）</span></div>
+          <div><b>Q W E</b><span>步兵/重装/狙击</span></div>
+          <div id="helpT" style="display:none"><b>T</b><span>火箭筒</span></div>
+          <div><b>R</b><span>引爆军械库</span></div>
+          <div><b>空格</b><span>暂停</span></div>
+          <div class="help-tip">占补给站扩军。撑过三波。</div>
         </div>
       </div>
 
@@ -1455,6 +1480,17 @@ document.getElementById('btnBoom').onclick=()=>tryBoom();
 document.getElementById('btnDisband').onclick=()=>disbandSel();
 document.getElementById('dock').addEventListener('contextmenu',e=>e.preventDefault());
 
+
+const helpH=document.getElementById('helpH');
+const helpB=document.getElementById('helpB');
+const helpArrow=document.getElementById('helpArrow');
+if(helpH){
+  helpH.onclick=()=>{
+    const off=helpB.classList.toggle('off');
+    helpArrow.textContent=off?'+':'−';
+  };
+}
+
 const sndBtn=document.getElementById('sndBtn');
 sndBtn.onclick=()=>{
   G.soundOn=!G.soundOn;
@@ -1541,6 +1577,8 @@ function startBattle(round){
   for(const [x,y,tp] of starts) spawnUnit(tp,x,y);
 
   G.scene='battle';
+  const ht=document.getElementById('helpT');
+  if(ht) ht.style.display=(round===2)?'':'none';
   hud.classList.add('on');
   updateHUD();
   setOv(`<div class="center pad" style="padding-bottom:76px">
