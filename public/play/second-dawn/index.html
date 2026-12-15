@@ -279,6 +279,7 @@ const EXTRA_SITES=[
   {x:660,y:600,r:46,id:5,type:'barracks'}
 ];
 
+const TOWER_SITES=[{x:213,y:382},{x:658,y:382}];
 const TOWERS=[
   {id:0,x:390,y:296,aim:0,cd:0},
   {id:1,x:570,y:296,aim:Math.PI,cd:0}
@@ -340,7 +341,9 @@ const WAVES=[
     {path:'e',n:1,type:'brute',gap:1.6},
     {a:192,n:2,type:'grunt',gap:1.0},
     {a:306,n:2,type:'runner',gap:.8},
-    {a:72,n:2,type:'gunner',gap:1.2}
+    {a:72,n:2,type:'gunner',gap:1.2},
+    {a:162,n:3,type:'grunt',gap:1.0},
+    {a:24,n:2,type:'runner',gap:1.0}
   ]}
 ];
 
@@ -355,7 +358,7 @@ const G={
   spawnQ:[], said:{}, shake:0, fadeIn:0, flash:0,
   intel:{schedule:false,supply:false,tag:false,rocket:false,tower:false},
   carried:[], scars:[], boomArmed:true, soundOn:true,
-  healRate:0, buildMode:false, mx:0, my:0, mapR:1, zoom:1, zoomT:1, expanded:false, expanded2:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
+  healRate:0, buildMode:false, mx:0, my:0, towerSites:[], mapR:1, zoom:1, zoomT:1, expanded:false, expanded2:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
   pendingEnd:null, lastWarn:-9, edges:[]
 };
 
@@ -697,6 +700,17 @@ function drawBaseBoom(){
 }
 
 function drawTowers(t){
+  if(G.intel.tower){
+    for(const s of G.towerSites){
+      if(s.built) continue;
+      const pulse=.5+.5*Math.sin(t*2);
+      ctx.beginPath(); ctx.arc(s.x,s.y,17,0,7);
+      ctx.setLineDash([4,5]);
+      ctx.strokeStyle='rgba(120,180,255,'+(.4+pulse*.3)+')'; ctx.lineWidth=1.2; ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(s.x-6,s.y); ctx.lineTo(s.x+6,s.y); ctx.moveTo(s.x,s.y-6); ctx.lineTo(s.x,s.y+6);
+      ctx.strokeStyle='rgba(120,180,255,.55)'; ctx.lineWidth=1; ctx.stroke();
+    }
+  }
   for(const tw of G.towers){
     if(tw.dead){
       ctx.beginPath(); ctx.arc(tw.x,tw.y,TOWER_DEF.r,0,7);
@@ -1550,19 +1564,16 @@ function disbandSel(){
 
 const TOWER_COST=70;
 function canBuildAt(p){
-  if(G.towers.some(t=>!t.dead&&dist(p,t)<46)) return false;
-  if(dist(p,BASE)<62) return false;
-  if(dist(p,ARS)<62) return false;
-  for(const pt of POINTS) if(dist(p,pt)<pt.r+18) return false;
-  return true;
+  return G.towerSites.some(s=>!s.built&&dist(p,s)<42);
 }
 function tryBuildTower(p){
   if(!G.intel.tower) return;
   if(G.res<TOWER_COST){ showSub('补给不够。'); return; }
-  if(!canBuildAt(p)){ showSub('这里不行。'); return; }
-  if(G.towers.filter(t=>t.built).length>=4){ showSub('塔已经够多了。'); return; }
+  const site=G.towerSites.find(s=>!s.built&&dist(p,s)<42);
+  if(!site){ showSub('只能修在塔基上。'); return; }
   G.res-=TOWER_COST;
-  G.towers.push({id:G.towers.length,x:p.x,y:p.y,hp:TOWER_DEF.hp,maxHp:TOWER_DEF.hp,aim:0,cd:0,dead:false,built:true});
+  site.built=true;
+  G.towers.push({id:G.towers.length,x:site.x,y:site.y,hp:TOWER_DEF.hp,maxHp:TOWER_DEF.hp,aim:0,cd:0,dead:false,built:true});
   G.buildMode=false;
   tone(520,.2,'sine',.06);
   showSub('塔建好了。');
@@ -1819,6 +1830,7 @@ function startBattle(round){
   G.prod=[]; G.said={}; G.shake=0; G.flash=0; G.fadeIn=1;
   G.boomArmed=true; G.pendingEnd=null; G.edges=[];
   G.healRate=0;
+  G.towerSites=TOWER_SITES.map(t=>({...t,built:false}));
   G.mapR=1; G.zoom=1; G.zoomT=1; G.expanded=false; G.expanded2=false; G.bound={...BOUND_BASE};
   G.baseBoom=0; G.baseDead=false; G.buildMode=false;
   POINTS.length=2;
