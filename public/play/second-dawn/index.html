@@ -106,7 +106,7 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
 
 #mems{display:flex;gap:12px;margin-top:30px;justify-content:center}
 .mem{
-  pointer-events:auto;cursor:pointer;width:208px;padding:18px 16px;
+  pointer-events:auto;cursor:pointer;width:194px;padding:16px 14px;
   border:1px solid rgba(221,229,222,.14);background:rgba(221,229,222,.02);
   transition:all .22s;text-align:left;
 }
@@ -291,7 +291,8 @@ const CRATES=[{x:352,y:444,s:6},{x:612,y:444,s:5},{x:716,y:340,s:5},{x:258,y:186
 
 const MEMS={
   schedule:{k:'敌军的时刻表',v:'第一波 05:08，两个方向。\n第二波 05:44，三面。\n第三波 06:28，四面齐来。\n\n他们从不会早到，也从不会晚到。\n\n这不是打仗。\n这是按表执行。',tag:'战术情报'},
-  supply:{k:'两个补给站',v:'隘口两侧各有一个。\n舱里还有存货，够你多带两个人。\n\n站上去，它们就是你的。\n\n最里面那格架子上还压着两具火箭筒。\n没人动过。\n\n只是你一直以为补给早就断了。',tag:'后勤情报'},
+  supply:{k:'两个补给站',v:'隘口两侧各有一个。\n舱里还有存货，够你多带两个人。\n\n站上去，它们就是你的。\n\n只是你一直以为补给早就断了。',tag:'后勤情报'},
+  rocket:{k:'两具火箭筒',v:'军械库最里面那格架子。\n两具火箭筒，蒙着灰，没人动过。\n\n你记得怎么用。\n也记得它们本来是要对付什么。',tag:'装备情报'},
   tag:{k:'一枚名牌',v:'边缘烧黑了一半。\n剩下的一半还能读出两个字。\n\n林岸。十九岁。\n\n你记得他没写完的那封信。\n信上说：等打完这仗，就回家。\n\n带着这个名字回去，\n你会知道该守什么。',tag:'私人'}
 };
 
@@ -349,7 +350,7 @@ const G={
   points:[], sel:new Set(), box:null,
   prod:[], popCap:ECON.popBase,
   spawnQ:[], said:{}, shake:0, fadeIn:0, flash:0,
-  intel:{schedule:false,supply:false,tag:false},
+  intel:{schedule:false,supply:false,tag:false,rocket:false},
   carried:[], scars:[], boomArmed:true, soundOn:true,
   healRate:0, mapR:1, zoom:1, zoomT:1, expanded:false, expanded2:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
   pendingEnd:null, lastWarn:-9, edges:[]
@@ -923,6 +924,14 @@ function drawFx(){
     }else if(f.type==='spark'){
       ctx.beginPath(); ctx.arc(f.x,f.y,1.6*a+.4,0,7);
       ctx.fillStyle='rgba(196,70,63,'+(a*.8)+')'; ctx.fill();
+    }else if(f.type==='shell'){
+      const p=f.t/f.life;
+      const x=f.x1+(f.x2-f.x1)*p;
+      const y=f.y1+(f.y2-f.y1)*p-Math.sin(p*Math.PI)*30;
+      ctx.beginPath(); ctx.arc(x,y,3.2*(1-p*.4),0,7);
+      ctx.fillStyle='rgba(255,190,110,'+(.95-p*.25)+')'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x,y,7*(1-p*.5),0,7);
+      ctx.strokeStyle='rgba(255,150,80,'+(.35*(1-p))+')'; ctx.lineWidth=1; ctx.stroke();
     }else if(f.type==='mark'){
       ctx.beginPath(); ctx.arc(f.x,f.y,11*(1-a)+4,0,7);
       ctx.strokeStyle='rgba(95,211,168,'+(a*.7)+')'; ctx.lineWidth=1.2; ctx.stroke();
@@ -1029,6 +1038,25 @@ function enemyTarget(e){
 }
 
 function enemySep(e,dt){
+  for(const u of G.units){
+    if(u.dead) continue;
+    const d=dist(e,u);
+    const R=e.r+u.r+8;
+    if(d<R&&d>.01){
+      const push=(R-d)/R*70*dt;
+      e.x+=(e.x-u.x)/d*push;
+      e.y+=(e.y-u.y)/d*push;
+    }
+  }
+  for(const p of POINTS){
+    const d=dist(e,p);
+    const R=p.r+24;
+    if(d<R&&d>.01){
+      const push=(R-d)/R*52*dt;
+      e.x+=(e.x-p.x)/d*push;
+      e.y+=(e.y-p.y)/d*push;
+    }
+  }
   for(const o of G.enemies){
     if(o===e||o.dead) continue;
     const d=dist(e,o);
@@ -1078,6 +1106,10 @@ function unitSep(u,dt){
   }
   u.x=Math.max(G.bound.x1,Math.min(G.bound.x2,u.x));
   u.y=Math.max(G.bound.y1,Math.min(G.bound.y2,u.y));
+}
+
+function shellFx(from,to){
+  G.fx.push({type:'shell',x1:from.x,y1:from.y,x2:to.x,y2:to.y,t:0,life:.46});
 }
 
 function beamFx(a,b,color,w){
@@ -1206,7 +1238,8 @@ function update(dt){
         e.cd=e.rate;
         damage(tgt,e.dmg);
         if(tgt.kind==='ally') tgt.lastHit=G.bt;
-        beamFx(e,tgt,'rgba(196,70,63,.8)',e.type==='gunner'?1.4:1);
+        if(e.type==='armor') shellFx(e,tgt);
+        else beamFx(e,tgt,'rgba(196,70,63,.8)',e.type==='gunner'?1.4:1);
       }
       continue;
     }
@@ -1407,7 +1440,7 @@ function updateHUD(){
   else setText('qtext',EL.qtext,'待命');
 
   const btns={inf:EL.btnInf,heavy:EL.btnHeavy,sniper:EL.btnSniper,rocket:EL.btnRocket};
-  const rd=(G.round===2)?'':'none';
+  const rd=(G.intel.rocket)?'':'none';
   if(EL.rocketShown!==rd){ EL.btnRocket.style.display=rd; EL.rocketShown=rd; }
   for(const k in btns){
     if(!btns[k]) continue;
@@ -1630,7 +1663,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyQ'){ tryProduce('inf'); return; }
   if(e.code==='KeyW'){ tryProduce('heavy'); return; }
   if(e.code==='KeyE'){ tryProduce('sniper'); return; }
-  if(e.code==='KeyT'){ if(G.round===2) tryProduce('rocket'); return; }
+  if(e.code==='KeyT'){ if(G.intel.rocket) tryProduce('rocket'); return; }
   if(e.code==='KeyR'){ tryBoom(); return; }
   if(e.code==='KeyS'){ orderStop(); return; }
   if((e.code==='KeyA'||e.code==='F2')&&G.scene==='battle'){
@@ -1647,7 +1680,7 @@ addEventListener('keydown',e=>{
 document.getElementById('btnInf').onclick=()=>tryProduce('inf');
 document.getElementById('btnHeavy').onclick=()=>tryProduce('heavy');
 document.getElementById('btnSniper').onclick=()=>tryProduce('sniper');
-document.getElementById('btnRocket').onclick=()=>{ if(G.round===2) tryProduce('rocket'); };
+document.getElementById('btnRocket').onclick=()=>{ if(G.intel.rocket) tryProduce('rocket'); };
 document.getElementById('btnBoom').onclick=()=>tryBoom();
 document.getElementById('btnDisband').onclick=()=>disbandSel();
 document.getElementById('dock').addEventListener('contextmenu',e=>e.preventDefault());
@@ -1753,7 +1786,7 @@ function startBattle(round){
 
   G.scene='battle';
   const ht=document.getElementById('helpT');
-  if(ht) ht.style.display=(round===2)?'':'none';
+  if(ht) ht.style.display=(G.intel.rocket)?'':'none';
   const hp=document.getElementById('helpTip');
   if(hp) hp.textContent=(round===2)?'占补给站扩军。撑过三波。':'撑过三波。';
   hud.classList.add('on');
@@ -1820,7 +1853,8 @@ async function startAftermath(){
   G.scars=[
     {id:'schedule',x:712,y:104,i:0,read:false},
     {id:'supply',x:246,y:334,i:1,read:false},
-    {id:'tag',x:512,y:428,i:2,read:false}
+    {id:'tag',x:512,y:428,i:2,read:false},
+    {id:'rocket',x:360,y:158,i:3,read:false}
   ];
   await fadeOv();
   setOv(`
@@ -1870,7 +1904,7 @@ function openScar(s){
 async function openMemory(){
   G.scene='memory';
   await fadeOv();
-  const keys=['schedule','supply','tag'];
+  const keys=['schedule','supply','tag','rocket'];
   setOv(`
     <div class="veil"></div>
     <div class="center" style="padding-bottom:56px">
@@ -1925,7 +1959,7 @@ async function doRewind(){
   showOv();
   await wait(4700);
   await fadeOv();
-  G.intel={schedule:false,supply:false,tag:false};
+  G.intel={schedule:false,supply:false,tag:false,rocket:false};
   for(const k of G.carried) G.intel[k]=true;
   startBattle(2);
 }
