@@ -262,13 +262,19 @@ const FOE={
   armor:{n:'装甲车',hp:920,dmg:24,rate:1.5,range:64,speed:40,col:'#7C766A',shape:'square',r:13,armor:.76}
 };
 
-const ECON={base:.9,perPoint:1.2,start:60,popBase:4,popPerPoint:2,prodTime:5,popCap:8};
+const ECON={base:.9,perPoint:1.2,start:60,popBase:4,popPerPoint:2,prodTime:5,popCap:16};
 const HEAL={amount:7,range:64,rest:3};
 const BOUND_BASE={x1:16,y1:54,x2:944,y2:442};
 
 const POINTS=[
-  {x:246,y:334,r:42,owner:null,prog:0,id:0,warnAt:0},
-  {x:714,y:334,r:42,owner:null,prog:0,id:1,warnAt:0}
+  {x:246,y:334,r:42,owner:null,prog:0,id:0,warnAt:0,type:'supply'},
+  {x:714,y:334,r:42,owner:null,prog:0,id:1,warnAt:0,type:'supply'}
+];
+const EXTRA_SITES=[
+  {x:190,y:470,r:42,id:2,type:'supply'},
+  {x:770,y:470,r:42,id:3,type:'supply'},
+  {x:300,y:600,r:46,id:4,type:'barracks'},
+  {x:660,y:600,r:46,id:5,type:'barracks'}
 ];
 
 const TOWERS=[
@@ -327,9 +333,9 @@ const WAVES=[
   {t:88,groups:[
     {path:'e',n:1,type:'armor',gap:1},
     {path:'w',n:1,type:'armor',gap:1},
-    {path:'e',n:2,type:'brute',gap:1.6},
-    {a:192,n:3,type:'grunt',gap:.9},
-    {a:306,n:3,type:'runner',gap:.75},
+    {path:'e',n:1,type:'brute',gap:1.6},
+    {a:192,n:2,type:'grunt',gap:1.0},
+    {a:306,n:2,type:'runner',gap:.8},
     {a:72,n:2,type:'gunner',gap:1.2}
   ]}
 ];
@@ -345,7 +351,7 @@ const G={
   spawnQ:[], said:{}, shake:0, fadeIn:0, flash:0,
   intel:{schedule:false,supply:false,tag:false},
   carried:[], scars:[], boomArmed:true, soundOn:true,
-  mapR:1, zoom:1, zoomT:1, expanded:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
+  mapR:1, zoom:1, zoomT:1, expanded:false, expanded2:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
   pendingEnd:null, lastWarn:-9, edges:[]
 };
 
@@ -461,7 +467,10 @@ function clockStr(sec){
 }
 function popCapNow(){
   let cap=ECON.popBase;
-  for(const p of POINTS) if(p.owner==='player') cap+=ECON.popPerPoint;
+  for(const p of POINTS){
+    if(p.owner!=='player') continue;
+    cap+=(p.type==='barracks')?3:ECON.popPerPoint;
+  }
   return Math.min(ECON.popCap,cap);
 }
 
@@ -546,13 +555,24 @@ function drawPoints(t){
     ctx.strokeStyle=own?'rgba(232,196,104,.55)':(known?'rgba(232,196,104,'+(.22+pulse*.2)+')':'rgba(130,144,132,.3)');
     ctx.lineWidth=1; ctx.stroke(); ctx.setLineDash([]);
 
-    ctx.save();
-    ctx.translate(p.x,p.y); ctx.rotate(Math.PI/4);
-    ctx.fillStyle=own?'rgba(232,196,104,.78)':(known?'rgba(232,196,104,.34)':'rgba(130,144,132,.32)');
-    ctx.fillRect(-8,-8,16,16);
-    ctx.strokeStyle=own?'rgba(232,196,104,.9)':'rgba(130,144,132,.38)';
-    ctx.lineWidth=1; ctx.strokeRect(-8,-8,16,16);
-    ctx.restore();
+    if(p.type==='barracks'){
+      ctx.fillStyle=own?'rgba(232,196,104,.78)':(known?'rgba(232,196,104,.3)':'rgba(130,144,132,.3)');
+      ctx.fillRect(p.x-10,p.y-8,20,18);
+      ctx.strokeStyle=own?'rgba(232,196,104,.9)':'rgba(130,144,132,.38)';
+      ctx.lineWidth=1; ctx.strokeRect(p.x-10,p.y-8,20,18);
+      ctx.beginPath(); ctx.moveTo(p.x-2,p.y-8); ctx.lineTo(p.x-2,p.y-26);
+      ctx.strokeStyle=own?'rgba(232,196,104,.85)':'rgba(130,144,132,.45)'; ctx.stroke();
+      ctx.fillStyle=own?'rgba(232,196,104,.7)':'rgba(130,144,132,.3)';
+      ctx.fillRect(p.x-2,p.y-26,12,7);
+    }else{
+      ctx.save();
+      ctx.translate(p.x,p.y); ctx.rotate(Math.PI/4);
+      ctx.fillStyle=own?'rgba(232,196,104,.78)':(known?'rgba(232,196,104,.34)':'rgba(130,144,132,.32)');
+      ctx.fillRect(-8,-8,16,16);
+      ctx.strokeStyle=own?'rgba(232,196,104,.9)':'rgba(130,144,132,.38)';
+      ctx.lineWidth=1; ctx.strokeRect(-8,-8,16,16);
+      ctx.restore();
+    }
 
     if(contested){
       ctx.beginPath();
@@ -567,7 +587,7 @@ function drawPoints(t){
       ctx.font='400 9px "PingFang SC",sans-serif';
       ctx.fillStyle='rgba(232,196,104,.8)';
       ctx.textAlign='center';
-      ctx.fillText('+'+ECON.perPoint+'/s · +2 人口',p.x,p.y+p.r+15);
+      ctx.fillText(p.type==='barracks'?'+3 人口 · 生产提速':'+'+ECON.perPoint+'/s · +2 人口',p.x,p.y+p.r+15);
       ctx.textAlign='left';
     }else if(known){
       ctx.font='400 9px "PingFang SC",sans-serif';
@@ -982,6 +1002,15 @@ function update(dt){
     G.bound={x1:-240,y1:-90,x2:1200,y2:620};
     showSub('战线扩大了。');
   }
+  if(G.bt>=80&&!G.expanded2&&G.round===2){
+    G.expanded2=true;
+    G.mapR=2.1;
+    G.zoomT=.46;
+    G.bound={x1:-520,y1:-280,x2:1480,y2:800};
+    for(const e of EXTRA_SITES){ if(!POINTS.some(p=>p.id===e.id)) POINTS.push({...e,owner:null,prog:0,warnAt:0}); }
+    G.res+=150;
+    showSub('后方还有补给点和兵营。');
+  }
   G.zoom+=(G.zoomT-G.zoom)*Math.min(1,dt*2.4);
 
   let rate=ECON.base;
@@ -998,13 +1027,13 @@ function update(dt){
         if(p.prog>=100&&p.owner!=='player'){
           p.owner='player'; G.popCap=popCapNow();
           tone(880,.3,'sine',.05);
-          showSub('补给站上线。人口 +2。');
+          showSub(p.type==='barracks'?'兵营上线。人口 +3。生产提速。':'补给站上线。人口 +2。');
         }
       }else if(hostile>0){
         p.prog=Math.max(0,p.prog-dt*24);
         if(p.owner==='player'&&p.prog<=0){
           p.owner=null; G.popCap=popCapNow();
-          showSub('补给站丢了。人口 -2。');
+          showSub(p.type==='barracks'?'兵营丢了。':'补给站丢了。');
         }else if(allied>0&&G.bt-p.warnAt>4){
           p.warnAt=G.bt;
           showSub('占领被打断——先清掉圈里的敌人。');
@@ -1326,7 +1355,8 @@ function tryProduce(type){
     return;
   }
   G.res-=T.cost;
-  G.prod.push({t:ECON.prodTime,type});
+  const hasBarracks=POINTS.some(p=>p.type==='barracks'&&p.owner==='player');
+  G.prod.push({t:hasBarracks?ECON.prodTime*.6:ECON.prodTime,type});
   tone(440,.12,'sine',.045);
   updateHUD();
 }
@@ -1611,8 +1641,9 @@ function startBattle(round){
   G.units=[]; G.enemies=[]; G.fx=[]; G.sel.clear(); G.box=null;
   G.prod=[]; G.said={}; G.shake=0; G.flash=0; G.fadeIn=1;
   G.boomArmed=true; G.pendingEnd=null; G.edges=[];
-  G.mapR=1; G.zoom=1; G.zoomT=1; G.expanded=false; G.bound={...BOUND_BASE};
+  G.mapR=1; G.zoom=1; G.zoomT=1; G.expanded=false; G.expanded2=false; G.bound={...BOUND_BASE};
   G.baseBoom=0; G.baseDead=false;
+  POINTS.length=2;
   POINTS.forEach(p=>{p.owner=null;p.prog=0;p.warnAt=0;});
   G.towers=TOWERS.map(t=>({...t,hp:TOWER_DEF.hp,maxHp:TOWER_DEF.hp,dead:false,cd:0,kind:'tower'}));
   G.popCap=popCapNow();
