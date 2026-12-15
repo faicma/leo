@@ -263,7 +263,7 @@ const FOE={
 };
 
 const ECON={base:.9,perPoint:1.2,start:60,popBase:4,popPerPoint:2,prodTime:5,popCap:16};
-const HEAL={amount:7,range:64,rest:3};
+const HEAL={perSupply:3.5,range:64,rest:3};
 const BOUND_BASE={x1:16,y1:54,x2:944,y2:442};
 
 const POINTS=[
@@ -351,7 +351,7 @@ const G={
   spawnQ:[], said:{}, shake:0, fadeIn:0, flash:0,
   intel:{schedule:false,supply:false,tag:false},
   carried:[], scars:[], boomArmed:true, soundOn:true,
-  mapR:1, zoom:1, zoomT:1, expanded:false, expanded2:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
+  healRate:0, mapR:1, zoom:1, zoomT:1, expanded:false, expanded2:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
   pendingEnd:null, lastWarn:-9, edges:[]
 };
 
@@ -587,7 +587,7 @@ function drawPoints(t){
       ctx.font='400 9px "PingFang SC",sans-serif';
       ctx.fillStyle='rgba(232,196,104,.8)';
       ctx.textAlign='center';
-      ctx.fillText(p.type==='barracks'?'+3 人口 · 生产提速':'+'+ECON.perPoint+'/s · +2 人口',p.x,p.y+p.r+15);
+      ctx.fillText(p.type==='barracks'?'+3 人口 · 生产提速':'+'+ECON.perPoint+'/s · +2 人口 · 回血',p.x,p.y+p.r+15);
       ctx.textAlign='left';
     }else if(known){
       ctx.font='400 9px "PingFang SC",sans-serif';
@@ -1106,7 +1106,7 @@ function update(dt){
   }
   G.zoom+=(G.zoomT-G.zoom)*Math.min(1,dt*2.4);
 
-  let rate=ECON.base;
+  let rate=ECON.base, healRate=0;
   for(const p of POINTS){
     const unlocked=G.intel.supply;
     let allied=0,hostile=0;
@@ -1120,7 +1120,7 @@ function update(dt){
         if(p.prog>=100&&p.owner!=='player'){
           p.owner='player'; G.popCap=popCapNow();
           tone(880,.3,'sine',.05);
-          showSub(p.type==='barracks'?'兵营上线。人口 +3。生产提速。':'补给站上线。人口 +2。');
+          showSub(p.type==='barracks'?'兵营上线。人口 +3。生产提速。':'补给站上线。人口 +2。回血 +'+HEAL.perSupply+'/s。');
         }
       }else if(hostile>0){
         p.prog=Math.max(0,p.prog-dt*24);
@@ -1133,9 +1133,13 @@ function update(dt){
         }
       }
     }
-    if(p.owner==='player') rate+=ECON.perPoint;
+    if(p.owner==='player'){
+      rate+=ECON.perPoint;
+      if(p.type==='supply') healRate+=HEAL.perSupply;
+    }
   }
   G.resRate=rate;
+  G.healRate=healRate;
   G.res+=rate*dt;
 
   for(const w of G.spawnQ){
@@ -1160,8 +1164,8 @@ function update(dt){
     }
     unitSep(u,dt);
 
-    if(dist(u,BASE)<HEAL.range&&G.bt-u.lastHit>HEAL.rest){
-      u.hp=Math.min(u.maxHp,u.hp+HEAL.amount*dt);
+    if(G.healRate>0&&dist(u,BASE)<HEAL.range&&G.bt-u.lastHit>HEAL.rest){
+      u.hp=Math.min(u.maxHp,u.hp+G.healRate*dt);
     }
 
     const tgt=(u.target&&dist(u,u.target)<=u.range)?u.target:nearestFoeFrom(u,u.range);
@@ -1735,6 +1739,7 @@ function startBattle(round){
   G.units=[]; G.enemies=[]; G.fx=[]; G.sel.clear(); G.box=null;
   G.prod=[]; G.said={}; G.shake=0; G.flash=0; G.fadeIn=1;
   G.boomArmed=true; G.pendingEnd=null; G.edges=[];
+  G.healRate=0;
   G.mapR=1; G.zoom=1; G.zoomT=1; G.expanded=false; G.expanded2=false; G.bound={...BOUND_BASE};
   G.baseBoom=0; G.baseDead=false;
   POINTS.length=2;
