@@ -106,7 +106,7 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
 
 #mems{display:flex;gap:12px;margin-top:30px;justify-content:center}
 .mem{
-  pointer-events:auto;cursor:pointer;width:194px;padding:16px 14px;
+  pointer-events:auto;cursor:pointer;width:164px;padding:14px 12px;
   border:1px solid rgba(221,229,222,.14);background:rgba(221,229,222,.02);
   transition:all .22s;text-align:left;
 }
@@ -175,6 +175,7 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
           <div><b>X</b><span>解散（退 40%）</span></div>
           <div><b>Q W E</b><span>步兵/重装/狙击</span></div>
           <div id="helpT" style="display:none"><b>T</b><span>火箭筒</span></div>
+          <div id="helpTower" style="display:none"><b>B</b><span>修建防御塔</span></div>
           <div><b>R</b><span>引爆军械库</span></div>
           <div><b>空格</b><span>暂停</span></div>
           <div class="help-tip" id="helpTip">撑过三波。</div>
@@ -209,6 +210,7 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
           <div class="ord" id="btnHeavy"><span class="dot" style="background:#7FB8D8"></span>重装 55</div>
           <div class="ord" id="btnSniper"><span class="dot" style="background:#B8E06A"></span>狙击 50</div>
           <div class="ord" id="btnRocket" style="display:none"><span class="dot" style="background:#F0A050"></span>火箭 60</div>
+          <div class="ord" id="btnTower" style="display:none">建塔 70</div>
           <div class="ord" id="btnBoom">引爆 50</div>
         </div>
       </div>
@@ -292,6 +294,7 @@ const CRATES=[{x:352,y:444,s:6},{x:612,y:444,s:5},{x:716,y:340,s:5},{x:258,y:186
 const MEMS={
   schedule:{k:'敌军的时刻表',v:'第一波 05:08，两个方向。\n第二波 05:44，三面。\n第三波 06:28，四面齐来。\n\n他们从不会早到，也从不会晚到。\n\n这不是打仗。\n这是按表执行。',tag:'战术情报'},
   supply:{k:'两个补给站',v:'隘口两侧各有一个。\n舱里还有存货，够你多带两个人。\n\n站上去，它们就是你的。\n\n只是你一直以为补给早就断了。',tag:'后勤情报'},
+  tower:{k:'一套工事图纸',v:'军械库墙角钉着一张图。\n三座旧塔基，旁边用红笔圈了几处空地。\n\n旁边写着一行小字：\n「这里、这里、这里，都能架。」',tag:'工事情报'},
   rocket:{k:'两具火箭筒',v:'军械库最里面那格架子。\n两具火箭筒，蒙着灰，没人动过。\n\n你记得怎么用。\n也记得它们本来是要对付什么。',tag:'装备情报'},
   tag:{k:'一枚名牌',v:'边缘烧黑了一半。\n剩下的一半还能读出两个字。\n\n林岸。十九岁。\n\n你记得他没写完的那封信。\n信上说：等打完这仗，就回家。\n\n带着这个名字回去，\n你会知道该守什么。',tag:'私人'}
 };
@@ -350,9 +353,9 @@ const G={
   points:[], sel:new Set(), box:null,
   prod:[], popCap:ECON.popBase,
   spawnQ:[], said:{}, shake:0, fadeIn:0, flash:0,
-  intel:{schedule:false,supply:false,tag:false,rocket:false},
+  intel:{schedule:false,supply:false,tag:false,rocket:false,tower:false},
   carried:[], scars:[], boomArmed:true, soundOn:true,
-  healRate:0, mapR:1, zoom:1, zoomT:1, expanded:false, expanded2:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
+  healRate:0, buildMode:false, mx:0, my:0, mapR:1, zoom:1, zoomT:1, expanded:false, expanded2:false, bound:{...BOUND_BASE}, baseBoom:0, baseDead:false,
   pendingEnd:null, lastWarn:-9, edges:[]
 };
 
@@ -514,6 +517,15 @@ function render(ms){
     drawScars(t);
   }
 
+  if(G.buildMode&&G.scene==='battle'){
+    const ok=canBuildAt({x:G.mx,y:G.my});
+    ctx.beginPath(); ctx.arc(G.mx,G.my,TOWER_DEF.range,0,7);
+    ctx.strokeStyle=ok?'rgba(143,184,216,.35)':'rgba(196,70,63,.3)';
+    ctx.setLineDash([4,9]); ctx.lineWidth=1; ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(G.mx,G.my,TOWER_DEF.r,0,7);
+    ctx.fillStyle=ok?'rgba(143,184,216,.25)':'rgba(196,70,63,.2)'; ctx.fill();
+    ctx.strokeStyle=ok?'rgba(143,184,216,.85)':'rgba(196,70,63,.7)'; ctx.lineWidth=1.2; ctx.stroke();
+  }
   if(G.box) drawBox();
   ctx.restore();
   ctx.fillStyle=vgGrad; ctx.fillRect(0,0,W,H);
@@ -1415,7 +1427,7 @@ function showSub(text){
 // ---------------- hud ----------------
 const EL={};
 function cacheEls(){
-  const ids=['clock','hpbar','hpnum','hpWrap','resnum','resrate','popnum','popcap','selnum','qtext','btnInf','btnHeavy','btnSniper','btnRocket','btnBoom','btnDisband','waveWrap','wavet','sndBtn'];
+  const ids=['clock','hpbar','hpnum','hpWrap','resnum','resrate','popnum','popcap','selnum','qtext','btnInf','btnHeavy','btnSniper','btnRocket','btnBoom','btnDisband','btnTower','waveWrap','wavet','sndBtn'];
   for(const id of ids) EL[id]=document.getElementById(id);
 }
 const _v={};
@@ -1444,6 +1456,9 @@ function updateHUD(){
   else setText('qtext',EL.qtext,'待命');
 
   const btns={inf:EL.btnInf,heavy:EL.btnHeavy,sniper:EL.btnSniper,rocket:EL.btnRocket};
+  const td=(G.intel.tower)?'':'none';
+  if(EL.towerShown!==td){ EL.btnTower.style.display=td; EL.towerShown=td; }
+  EL.btnTower.classList.toggle('off',G.res<TOWER_COST);
   const rd=(G.intel.rocket)?'':'none';
   if(EL.rocketShown!==rd){ EL.btnRocket.style.display=rd; EL.rocketShown=rd; }
   for(const k in btns){
@@ -1533,6 +1548,27 @@ function disbandSel(){
   G.sel.clear(); updateHUD();
 }
 
+const TOWER_COST=70;
+function canBuildAt(p){
+  if(G.towers.some(t=>!t.dead&&dist(p,t)<46)) return false;
+  if(dist(p,BASE)<62) return false;
+  if(dist(p,ARS)<62) return false;
+  for(const pt of POINTS) if(dist(p,pt)<pt.r+18) return false;
+  return true;
+}
+function tryBuildTower(p){
+  if(!G.intel.tower) return;
+  if(G.res<TOWER_COST){ showSub('补给不够。'); return; }
+  if(!canBuildAt(p)){ showSub('这里不行。'); return; }
+  if(G.towers.filter(t=>t.built).length>=4){ showSub('塔已经够多了。'); return; }
+  G.res-=TOWER_COST;
+  G.towers.push({id:G.towers.length,x:p.x,y:p.y,hp:TOWER_DEF.hp,maxHp:TOWER_DEF.hp,aim:0,cd:0,dead:false,built:true});
+  G.buildMode=false;
+  tone(520,.2,'sine',.06);
+  showSub('塔建好了。');
+  updateHUD();
+}
+
 function orderStop(){
   if(G.scene!=='battle') return;
   for(const u of G.sel){ u.target=null; u.tx=u.x; u.ty=u.y; }
@@ -1599,6 +1635,7 @@ function handleTap(p,fromTouch){
 cv.addEventListener('mousedown',e=>{
   if(e.button!==0) return;
   if(G.scene!=='battle'){ handleTap(mousePos(e)); return; }
+  if(G.buildMode){ tryBuildTower(mousePos(e)); return; }
   const p=mousePos(e);
   down=true;
   G.box={x1:p.x,y1:p.y,x2:p.x,y2:p.y};
@@ -1612,7 +1649,9 @@ cv.addEventListener('mousemove',e=>{
     cv.style.cursor=hit?'pointer':'crosshair';
     return;
   }
+  G.mx=p.x; G.my=p.y;
   if(G.scene!=='battle'){ cv.style.cursor='crosshair'; return; }
+  if(G.buildMode){ cv.style.cursor='copy'; return; }
   if(down&&G.box){ G.box.x2=p.x; G.box.y2=p.y; return; }
   cv.style.cursor=selectAt(p)?'pointer':'crosshair';
 });
@@ -1637,6 +1676,7 @@ cv.addEventListener('mouseup',e=>{
 
 cv.addEventListener('contextmenu',e=>{
   e.preventDefault();
+  if(G.buildMode){ G.buildMode=false; return; }
   if(G.scene!=='battle'||!G.running||G.sel.size===0) return;
   handleTap(mousePos(e));
 });
@@ -1678,7 +1718,8 @@ addEventListener('keydown',e=>{
     return;
   }
   if(e.code==='KeyX'){ disbandSel(); return; }
-  if(e.code==='Escape'){ G.sel.clear(); updateHUD(); }
+  if(e.code==='KeyB'){ if(G.intel.tower&&G.scene==='battle'){ G.buildMode=!G.buildMode; tone(600,.08,'sine',.04); } return; }
+  if(e.code==='Escape'){ G.buildMode=false; G.sel.clear(); updateHUD(); }
 });
 
 document.getElementById('btnInf').onclick=()=>tryProduce('inf');
@@ -1687,6 +1728,7 @@ document.getElementById('btnSniper').onclick=()=>tryProduce('sniper');
 document.getElementById('btnRocket').onclick=()=>{ if(G.intel.rocket) tryProduce('rocket'); };
 document.getElementById('btnBoom').onclick=()=>tryBoom();
 document.getElementById('btnDisband').onclick=()=>disbandSel();
+document.getElementById('btnTower').onclick=()=>{ if(G.intel.tower&&G.scene==='battle'){ G.buildMode=!G.buildMode; } };
 document.getElementById('dock').addEventListener('contextmenu',e=>e.preventDefault());
 
 
@@ -1778,7 +1820,7 @@ function startBattle(round){
   G.boomArmed=true; G.pendingEnd=null; G.edges=[];
   G.healRate=0;
   G.mapR=1; G.zoom=1; G.zoomT=1; G.expanded=false; G.expanded2=false; G.bound={...BOUND_BASE};
-  G.baseBoom=0; G.baseDead=false;
+  G.baseBoom=0; G.baseDead=false; G.buildMode=false;
   POINTS.length=2;
   POINTS.forEach(p=>{p.owner=null;p.prog=0;p.warnAt=0;});
   G.towers=TOWERS.map(t=>({...t,hp:TOWER_DEF.hp,maxHp:TOWER_DEF.hp,dead:false,cd:0,kind:'tower'}));
@@ -1791,6 +1833,8 @@ function startBattle(round){
   G.scene='battle';
   const ht=document.getElementById('helpT');
   if(ht) ht.style.display=(G.intel.rocket)?'':'none';
+  const htw=document.getElementById('helpTower');
+  if(htw) htw.style.display=(G.intel.tower)?'':'none';
   const hp=document.getElementById('helpTip');
   if(hp) hp.textContent=(round===2)?'占补给站扩军。撑过三波。':'撑过三波。';
   hud.classList.add('on');
@@ -1858,7 +1902,8 @@ async function startAftermath(){
     {id:'schedule',x:712,y:104,i:0,read:false},
     {id:'supply',x:246,y:334,i:1,read:false},
     {id:'tag',x:512,y:428,i:2,read:false},
-    {id:'rocket',x:360,y:158,i:3,read:false}
+    {id:'rocket',x:360,y:158,i:3,read:false},
+    {id:'tower',x:150,y:120,i:4,read:false}
   ];
   await fadeOv();
   setOv(`
@@ -1908,7 +1953,7 @@ function openScar(s){
 async function openMemory(){
   G.scene='memory';
   await fadeOv();
-  const keys=['schedule','supply','tag','rocket'];
+  const keys=['schedule','supply','tag','rocket','tower'];
   setOv(`
     <div class="veil"></div>
     <div class="center" style="padding-bottom:56px">
@@ -1963,7 +2008,7 @@ async function doRewind(){
   showOv();
   await wait(4700);
   await fadeOv();
-  G.intel={schedule:false,supply:false,tag:false,rocket:false};
+  G.intel={schedule:false,supply:false,tag:false,rocket:false,tower:false};
   for(const k of G.carried) G.intel[k]=true;
   startBattle(2);
 }
