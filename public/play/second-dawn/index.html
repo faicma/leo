@@ -171,7 +171,7 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
           <div><b>左键</b><span>框选 / 点选</span></div>
           <div><b>右键</b><span>移动 / 集火</span></div>
           <div><b>S</b><span>停止</span></div>
-          <div><b>A</b><span>全选</span></div>
+          <div><b>A / F2</b><span>全选</span></div>
           <div><b>X</b><span>解散（退 40%）</span></div>
           <div><b>Q W E</b><span>步兵/重装/狙击</span></div>
           <div id="helpT" style="display:none"><b>T</b><span>火箭筒</span></div>
@@ -1629,7 +1629,8 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyT'){ if(G.round===2) tryProduce('rocket'); return; }
   if(e.code==='KeyR'){ tryBoom(); return; }
   if(e.code==='KeyS'){ orderStop(); return; }
-  if(e.code==='KeyA'&&G.scene==='battle'){
+  if((e.code==='KeyA'||e.code==='F2')&&G.scene==='battle'){
+    e.preventDefault();
     G.sel.clear();
     for(const u of G.units) if(!u.dead) G.sel.add(u);
     updateHUD(); tone(700,.06,'sine',.03);
