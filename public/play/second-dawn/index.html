@@ -1872,7 +1872,7 @@ async function startAftermath(){
       <div class="ln sm" style="animation-delay:4000ms">它们记得发生过什么。</div>
       <div class="ln sm" style="animation-delay:5200ms;font-size:11px;color:#4E5A50">你也记得。只是现在还不愿意想。</div>
     </div>
-    <div class="hint" id="aftHint">点击残骸 &nbsp;<b class="mono" id="readNum">0</b> / 3</div>`);
+    <div class="hint" id="aftHint">点击残骸 &nbsp;<b class="mono" id="readNum">0</b> / 4</div>`);
   showOv();
   await wait(5600);
   const c=ov.querySelector('.center');
@@ -1896,7 +1896,7 @@ function openScar(s){
     '<div class="card-t" style="margin-top:12px;color:#9AA69C">'+m.v+'</div>';
   ov.appendChild(d);
   d.querySelector('.card-x').onclick=e=>{e.stopPropagation();d.remove();};
-  if(n>=3){
+  if(n>=G.scars.length){
     setTimeout(()=>{
       const h=document.getElementById('aftHint');
       if(h) h.innerHTML='<b style="font-size:10.5px">全部读完了</b>';
