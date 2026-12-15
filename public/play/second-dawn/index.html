@@ -374,7 +374,7 @@ function buildBackground(){
   bgCv=document.createElement('canvas');
   bgCv.width=W*DPR; bgCv.height=H*DPR;
   const b=bgCv.getContext('2d'); b.scale(DPR,DPR);
-  b.fillStyle='#0A0E0B'; b.fillRect(0,0,W,H);
+  b.fillStyle='#141C16'; b.fillRect(0,0,W,H);
 
   const PATCHES=[
     {x:800,y:40,rx:240,ry:150,a:.5},{x:130,y:34,rx:200,ry:130,a:.4},
@@ -383,23 +383,23 @@ function buildBackground(){
   ];
   for(const p of PATCHES){
     b.beginPath(); b.ellipse(p.x,p.y,p.rx,p.ry,0,0,7);
-    b.fillStyle='rgba(13,20,15,'+p.a+')'; b.fill();
+    b.fillStyle='rgba(30,44,34,'+p.a+')'; b.fill();
   }
   for(let x=20;x<W;x+=40)for(let y=20;y<FH;y+=40){
-    b.fillStyle='rgba(34,44,36,.26)'; b.fillRect(x-.5,y-.5,1.2,1.2);
+    b.fillStyle='rgba(74,94,78,.30)'; b.fillRect(x-.5,y-.5,1.2,1.2);
   }
   for(const c of CRATERS){
-    b.beginPath(); b.arc(c.x,c.y,c.r,0,7); b.fillStyle='#070A08'; b.fill();
+    b.beginPath(); b.arc(c.x,c.y,c.r,0,7); b.fillStyle='#0C1410'; b.fill();
     b.beginPath(); b.arc(c.x,c.y,c.r*.92,0,7);
     b.strokeStyle='rgba(40,52,42,.18)'; b.lineWidth=1; b.stroke();
   }
   for(const s of SANDBAGS){
     b.beginPath(); b.moveTo(s[0][0],s[0][1]); b.lineTo(s[1][0],s[1][1]);
-    b.strokeStyle='rgba(74,84,66,.55)'; b.lineWidth=5; b.lineCap='round'; b.stroke();
+    b.strokeStyle='rgba(100,112,88,.6)'; b.lineWidth=5; b.lineCap='round'; b.stroke();
     b.strokeStyle='rgba(30,36,28,.7)'; b.lineWidth=1; b.stroke();
   }
   for(const c of CRATES){
-    b.fillStyle='rgba(58,62,50,.7)'; b.fillRect(c.x-c.s/2,c.y-c.s/2,c.s,c.s);
+    b.fillStyle='rgba(78,84,68,.75)'; b.fillRect(c.x-c.s/2,c.y-c.s/2,c.s,c.s);
     b.strokeStyle='rgba(70,76,60,.4)'; b.lineWidth=.7; b.strokeRect(c.x-c.s/2,c.y-c.s/2,c.s,c.s);
   }
   b.globalAlpha=.05; b.globalCompositeOperation='overlay';
@@ -408,7 +408,7 @@ function buildBackground(){
 
   vgGrad=ctx.createRadialGradient(W/2,FH/2,FH*.32,W/2,FH/2,FH*.98);
   vgGrad.addColorStop(0,'rgba(0,0,0,0)');
-  vgGrad.addColorStop(1,'rgba(4,6,5,.62)');
+  vgGrad.addColorStop(1,'rgba(4,6,5,.36)');
 
   baseGrad=ctx.createRadialGradient(BASE.x,BASE.y,BASE.r*.5,BASE.x,BASE.y,BASE.r*2.3);
   baseGrad.addColorStop(0,'rgba(143,184,216,.09)');
@@ -488,7 +488,7 @@ function render(ms){
   ctx.translate(W/2,H/2);
   ctx.scale(z,z);
   ctx.translate(-W/2,-H/2);
-  ctx.fillStyle='#0A0E0B';
+  ctx.fillStyle='#141C16';
   ctx.fillRect(-600,-500,W+1200,H+1000);
   const mm=G.mapR||1;
   ctx.drawImage(bgCv,W/2-W/2*mm,H/2-H/2*mm,W*mm,H*mm);
@@ -527,14 +527,14 @@ function drawRoads(){
     ctx.beginPath();
     ctx.moveTo(p[0].x,p[0].y);
     for(let i=1;i<p.length;i++) ctx.lineTo(p[i].x,p[i].y);
-    ctx.strokeStyle='rgba(24,32,26,.92)';
+    ctx.strokeStyle='rgba(50,64,52,.95)';
     ctx.lineWidth=26; ctx.lineJoin='round'; ctx.lineCap='round';
     ctx.stroke();
 
     ctx.beginPath();
     ctx.moveTo(p[0].x,p[0].y);
     for(let i=1;i<p.length;i++) ctx.lineTo(p[i].x,p[i].y);
-    ctx.strokeStyle='rgba(56,70,58,.45)';
+    ctx.strokeStyle='rgba(104,124,104,.5)';
     ctx.lineWidth=1; ctx.setLineDash([8,14]);
     ctx.stroke(); ctx.setLineDash([]);
   }
