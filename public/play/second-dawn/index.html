@@ -177,7 +177,7 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
           <div id="helpT" style="display:none"><b>T</b><span>火箭筒</span></div>
           <div><b>R</b><span>引爆军械库</span></div>
           <div><b>空格</b><span>暂停</span></div>
-          <div class="help-tip">占补给站扩军。撑过三波。</div>
+          <div class="help-tip" id="helpTip">撑过三波。</div>
         </div>
       </div>
 
@@ -1749,6 +1749,8 @@ function startBattle(round){
   G.scene='battle';
   const ht=document.getElementById('helpT');
   if(ht) ht.style.display=(round===2)?'':'none';
+  const hp=document.getElementById('helpTip');
+  if(hp) hp.textContent=(round===2)?'占补给站扩军。撑过三波。':'撑过三波。';
   hud.classList.add('on');
   updateHUD();
   setOv(`<div class="center pad" style="padding-bottom:76px">
