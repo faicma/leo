@@ -1193,6 +1193,10 @@ function update(dt){
       u.aim=Math.atan2(u.target.y-u.y,u.target.x-u.x);
     }else{
       moveUnit(u,dt);
+      if(!nearestFoeFrom(u,u.range)){
+        const mdx=u.tx-u.x, mdy=u.ty-u.y;
+        if(Math.hypot(mdx,mdy)>8) u.aim=Math.atan2(mdy,mdx);
+      }
     }
     unitSep(u,dt);
 
