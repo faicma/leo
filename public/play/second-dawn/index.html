@@ -104,9 +104,9 @@ canvas{display:block;width:960px;height:520px;cursor:crosshair;touch-action:none
 .hint{position:absolute;bottom:72px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.2em;color:var(--dim2)}
 .hint b{color:var(--gold);font-weight:400}
 
-#mems{display:flex;gap:12px;margin-top:30px;justify-content:center}
+#mems{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;justify-content:center;max-width:900px}
 .mem{
-  pointer-events:auto;cursor:pointer;width:164px;padding:14px 12px;
+  pointer-events:auto;cursor:pointer;width:150px;padding:13px 11px;
   border:1px solid rgba(221,229,222,.14);background:rgba(221,229,222,.02);
   transition:all .22s;text-align:left;
 }
@@ -264,7 +264,7 @@ const FOE={
   armor:{n:'装甲车',hp:920,dmg:24,rate:1.5,range:64,speed:40,col:'#7C766A',shape:'square',r:13,armor:.76}
 };
 
-const ECON={base:.9,perPoint:1.2,start:60,popBase:4,popPerPoint:2,prodTime:5,popCap:16};
+const ECON={base:.9,perPoint:1.2,start:60,popBase:4,popPerPoint:2,prodTime:5,popCap:18};
 const HEAL={perSupply:3.5,range:64,rest:3};
 const BOUND_BASE={x1:16,y1:54,x2:944,y2:442};
 
@@ -279,7 +279,7 @@ const EXTRA_SITES=[
   {x:660,y:600,r:46,id:5,type:'barracks'}
 ];
 
-const TOWER_SITES=[{x:213,y:382},{x:658,y:382}];
+const TOWER_SITES=[{x:196,y:404},{x:674,y:404}];
 const TOWERS=[
   {id:0,x:390,y:296,aim:0,cd:0},
   {id:1,x:570,y:296,aim:Math.PI,cd:0}
@@ -293,9 +293,9 @@ const SANDBAGS=[[[350,420],[402,432]],[[558,432],[610,420]],[[318,352],[320,398]
 const CRATES=[{x:352,y:444,s:6},{x:612,y:444,s:5},{x:716,y:340,s:5},{x:258,y:186,s:4}];
 
 const MEMS={
-  schedule:{k:'敌军的时刻表',v:'第一波 05:08，两个方向。\n第二波 05:44，三面。\n第三波 06:28，四面齐来。\n\n他们从不会早到，也从不会晚到。\n\n这不是打仗。\n这是按表执行。',tag:'战术情报'},
+  schedule:{k:'敌军的时刻表',v:'第一波 05:08，两个方向。\n第二波 05:44，三面。\n第三波 06:28，八面齐来。\n\n他们从不会早到，也从不会晚到。\n\n这不是打仗。\n这是按表执行。',tag:'战术情报'},
   supply:{k:'两个补给站',v:'隘口两侧各有一个。\n舱里还有存货，够你多带两个人。\n\n站上去，它们就是你的。\n\n只是你一直以为补给早就断了。',tag:'后勤情报'},
-  tower:{k:'一套工事图纸',v:'军械库墙角钉着一张图。\n三座旧塔基，旁边用红笔圈了几处空地。\n\n旁边写着一行小字：\n「这里、这里、这里，都能架。」',tag:'工事情报'},
+  tower:{k:'一套工事图纸',v:'军械库墙角钉着一张图。\n两座旧塔基，旁边用红笔圈了几处空地。\n\n旁边写着一行小字：\n「这里、这里、这里，都能架。」',tag:'工事情报'},
   rocket:{k:'两具火箭筒',v:'军械库最里面那格架子。\n两具火箭筒，蒙着灰，没人动过。\n\n你记得怎么用。\n也记得它们本来是要对付什么。',tag:'装备情报'},
   tag:{k:'一枚名牌',v:'边缘烧黑了一半。\n剩下的一半还能读出两个字。\n\n林岸。十九岁。\n\n你记得他没写完的那封信。\n信上说：等打完这仗，就回家。\n\n带着这个名字回去，\n你会知道该守什么。',tag:'私人'}
 };
@@ -307,17 +307,17 @@ const SUBS_R1=[
   {t:28,x:'这一批退了。'},
   {t:38,x:'又是三个方向。'},
   {t:50,x:'看到旗子了。不是我们的。'},
+  {t:52,x:'铁家伙。子弹打上去没反应。'},
   {t:62,x:'他们从哪来这么多人。'},
   {t:82,x:'四面。'},
-  {t:52,x:'铁家伙。子弹打上去没反应。'},
   {t:94,x:'弹药只够这一轮。'},
   {t:106,x:'无线电里有人在笑。'}
 ];
 const SUBS_R2=[
   {t:2,x:'第一波，五秒后。两个方向。'},
-  {t:7,x:'补给站能多带人。'},
+  {t:7,x:'补给站能多带人。',req:'supply'},
   {t:38,x:'三面。按表来。'},
-  {t:44,x:'装甲车。你有火箭筒。'},
+  {t:44,x:'装甲车。你有火箭筒。',req:'rocket'},
   {t:52,x:'第二批，一个不多，一个不少。'},
   {t:82,x:'四面齐来。'},
   {t:94,x:'这一次，你知道他们在哪。'}
@@ -603,7 +603,7 @@ function drawPoints(t){
       ctx.font='400 9px "PingFang SC",sans-serif';
       ctx.fillStyle='rgba(232,196,104,.8)';
       ctx.textAlign='center';
-      ctx.fillText(p.type==='barracks'?'+3 人口 · 生产提速':'+'+ECON.perPoint+'/s · +2 人口 · 回血',p.x,p.y+p.r+15);
+      ctx.fillText(p.type==='barracks'?'+1.2/s · +3人口 · 生产提速':'+'+ECON.perPoint+'/s · +2 人口 · 回血',p.x,p.y+p.r+15);
       ctx.textAlign='left';
     }else if(known){
       ctx.font='400 9px "PingFang SC",sans-serif';
@@ -1160,7 +1160,7 @@ function update(dt){
     G.bound={x1:-520,y1:-280,x2:1480,y2:800};
     for(const e of EXTRA_SITES){ if(!POINTS.some(p=>p.id===e.id)) POINTS.push({...e,owner:null,prog:0,warnAt:0}); }
     G.res+=150;
-    showSub('后方还有补给点和兵营。');
+    showSub('后方还有补给点和兵营。补给 +150。');
   }
   G.zoom+=(G.zoomT-G.zoom)*Math.min(1,dt*2.4);
 
@@ -1178,7 +1178,7 @@ function update(dt){
         if(p.prog>=100&&p.owner!=='player'){
           p.owner='player'; G.popCap=popCapNow();
           tone(880,.3,'sine',.05);
-          showSub(p.type==='barracks'?'兵营上线。人口 +3。生产提速。':'补给站上线。人口 +2。回血 +'+HEAL.perSupply+'/s。');
+          showSub(p.type==='barracks'?'兵营上线。人口 +3。生产提速。补给 +1.2/s。':'补给站上线。人口 +2。回血 +'+HEAL.perSupply+'/s。');
         }
       }else if(hostile>0){
         p.prog=Math.max(0,p.prog-dt*24);
@@ -1424,7 +1424,11 @@ function allWavesDone(){ return G.spawnQ.every(w=>w.spawned>=w.n); }
 function subtitleByTime(){
   const arr=G.round===1?SUBS_R1:SUBS_R2;
   for(let i=0;i<arr.length;i++){
-    if(!G.said[i]&&G.bt>=arr[i].t){ G.said[i]=true; showSub(arr[i].x); }
+    if(!G.said[i]&&G.bt>=arr[i].t){
+      G.said[i]=true;
+      if(arr[i].req&&!G.intel[arr[i].req]) continue;
+      showSub(arr[i].x);
+    }
   }
 }
 
@@ -1555,7 +1559,7 @@ function tryBoom(){
 }
 
 function disbandSel(){
-  if(G.scene!=='battle') return;
+  if(G.scene!=='battle'||!G.running) return;
   let n=0;
   for(const u of G.sel){ if(u.dead) continue; u.dead=true; G.res+=ALLY[u.type].cost*.4; n++; }
   if(n) showSub('解散 '+n+' 个。');
@@ -1567,7 +1571,7 @@ function canBuildAt(p){
   return G.towerSites.some(s=>!s.built&&dist(p,s)<42);
 }
 function tryBuildTower(p){
-  if(!G.intel.tower) return;
+  if(!G.intel.tower||!G.running) return;
   if(G.res<TOWER_COST){ showSub('补给不够。'); return; }
   const site=G.towerSites.find(s=>!s.built&&dist(p,s)<42);
   if(!site){ showSub('只能修在塔基上。'); return; }
@@ -1834,7 +1838,7 @@ function startBattle(round){
   G.mapR=1; G.zoom=1; G.zoomT=1; G.expanded=false; G.expanded2=false; G.bound={...BOUND_BASE};
   G.baseBoom=0; G.baseDead=false; G.buildMode=false;
   POINTS.length=2;
-  POINTS.forEach(p=>{p.owner=null;p.prog=0;p.warnAt=0;});
+  POINTS.forEach(p=>{p.owner=null;p.prog=0;p.warnAt=0;p.noticed=false;});
   G.towers=TOWERS.map(t=>({...t,hp:TOWER_DEF.hp,maxHp:TOWER_DEF.hp,dead:false,cd:0,kind:'tower'}));
   G.popCap=popCapNow();
   G.spawnQ=buildWaves();
@@ -1970,7 +1974,7 @@ async function openMemory(){
     <div class="veil"></div>
     <div class="center" style="padding-bottom:56px">
       <div class="ln cap" style="animation-delay:150ms;color:#E8C468">回溯准备</div>
-      <div class="ln" style="animation-delay:700ms;margin-top:18px;font-size:15px">你只能带走两样东西。</div>
+      <div class="ln" style="animation-delay:700ms;margin-top:18px;font-size:15px">你只能带走三样东西。</div>
       <div class="ln sm" style="animation-delay:1300ms;margin-top:9px">剩下的，会留在时间里。</div>
       <div id="mems">
         ${keys.map((k,i)=>`<div class="mem" data-id="${k}" style="animation:up .55s ${700+i*140}ms both">
@@ -1979,7 +1983,7 @@ async function openMemory(){
           <div class="mem-tag">${MEMS[k].tag}</div>
         </div>`).join('')}
       </div>
-      <div class="btn off" id="rewindBtn" style="animation:up .55s 1200ms both">还需选择 2 项</div>
+      <div class="btn off" id="rewindBtn" style="animation:up .55s 1200ms both">还需选择 3 项</div>
     </div>`);
   showOv();
 
@@ -1990,18 +1994,18 @@ async function openMemory(){
       const id=el.dataset.id;
       if(chosen.has(id)){ chosen.delete(id); el.classList.remove('on'); }
       else{
-        if(chosen.size>=2){
+        if(chosen.size>=3){
           el.classList.add('nope'); setTimeout(()=>el.classList.remove('nope'),360);
           tone(200,.08,'square',.03); return;
         }
         chosen.add(id); el.classList.add('on'); tone(740,.07,'sine',.04);
       }
-      btn.classList.toggle('off',chosen.size!==2);
-      btn.textContent=chosen.size===2?'回 溯':'还需选择 '+(2-chosen.size)+' 项';
+      btn.classList.toggle('off',chosen.size!==3);
+      btn.textContent=chosen.size===3?'回 溯':'还需选择 '+(3-chosen.size)+' 项';
     };
   });
   btn.onclick=()=>{
-    if(chosen.size!==2) return;
+    if(chosen.size!==3) return;
     G.carried=[...chosen];
     doRewind();
   };
